@@ -1,6 +1,8 @@
 package com.reto.pacifico.ms_producto.controller;
 
 import com.reto.pacifico.ms_producto.dto.ProductRequestDto;
+import com.reto.pacifico.ms_producto.exception.DataInvalidException;
+import com.reto.pacifico.ms_producto.exception.GlobalExceptionHandler;
 import com.reto.pacifico.ms_producto.mapper.ProductMapper;
 import com.reto.pacifico.ms_producto.model.Product;
 import com.reto.pacifico.ms_producto.service.ProductService;
@@ -21,7 +23,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 
 @WebFluxTest(ProductController.class)
-@Import(ProductMapper.class)
+@Import({ProductMapper.class, GlobalExceptionHandler.class})
 class ProductControllerTest {
 
     @Autowired
@@ -79,7 +81,7 @@ class ProductControllerTest {
     @Test
     void crearProductoConErrorDevuelveBadRequest() {
         when(service.crear(any(Product.class)))
-                .thenReturn(Mono.error(new IllegalArgumentException("No se pudo guardar el producto")));
+                .thenReturn(Mono.error(new DataInvalidException("Datos del producto inválidos")));
 
         webTestClient.post()
                 .uri("/api/productos")
@@ -87,7 +89,8 @@ class ProductControllerTest {
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
-                .jsonPath("$.error").isEqualTo("No se pudo guardar el producto");
+                .jsonPath("$.code").isEqualTo("INVALID_DATA")
+                .jsonPath("$.message").isEqualTo("Datos del producto inválidos");
     }
 
     @Test
@@ -129,7 +132,7 @@ class ProductControllerTest {
                 .exchange()
                 .expectStatus().isBadRequest()
                 .expectBody()
-                .jsonPath("$.error").value(allOf(
+                .jsonPath("$.message").value(allOf(
                         containsString("nombre:"),
                         containsString("precio:"),
                         containsString("stock:")));

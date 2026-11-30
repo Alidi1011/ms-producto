@@ -42,7 +42,8 @@ public class ProductServiceImpl implements ProductService {
                 .switchIfEmpty(Mono.error(new ProductNotFoundException(id)))
                 .map(existente -> new Product(id, p.nombre(), p.descripcion(), p.precio(), p.stock(), existente.activo()))
                 .flatMap(repository::save)
-                .onErrorMap(ex -> new RuntimeException("No se pudo actualizar el producto", ex));
+                .onErrorMap(DataAccessException.class, ex ->
+                        new RuntimeException("No se pudo actualizar el producto", ex));
     }
 
     public Mono<Void> eliminar(Long id) {
