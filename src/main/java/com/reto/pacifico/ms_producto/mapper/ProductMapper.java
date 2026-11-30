@@ -5,12 +5,14 @@ import com.reto.pacifico.ms_producto.dto.ProductResponseDto;
 import com.reto.pacifico.ms_producto.model.Product;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 @Component
 public class ProductMapper {
 
     public Product toModel(ProductRequestDto request) {
         return new Product(null, request.nombre(), request.descripcion(), request.precio(),
-                request.stock(), request.activo());
+                request.stock(), Optional.ofNullable(request.activo()).orElse(true));
     }
 
     public ProductResponseDto toResponse(Product product) {

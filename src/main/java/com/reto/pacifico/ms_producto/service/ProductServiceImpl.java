@@ -1,13 +1,13 @@
 package com.reto.pacifico.ms_producto.service;
 
+import com.reto.pacifico.ms_producto.exception.ProductNotFoundException;
 import com.reto.pacifico.ms_producto.model.Product;
 import com.reto.pacifico.ms_producto.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -15,37 +15,39 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepository repository;
 
     public Flux<Product> listarActivos() {
-        return repository.findByActivoTrue();
+        return repository.findByActivoTrue()
+                .onErrorResume(ex -> {
+                    System.out.println("Error listando: " + ex.getMessage());
+                    return Flux.empty();
+                });
     }
 
     public Mono<Product> buscarPorId(Long id) {
         return repository.findById(id)
-                .switchIfEmpty(Mono.error(new RuntimeException("Producto no encontrado: " + id)));
+                .switchIfEmpty(Mono.error(new ProductNotFoundException(id)))
+                .onErrorMap(DataAccessException.class, ex ->
+                        new RuntimeException("Error al consultar la base de datos", ex));
     }
 
     public Mono<Product> crear(Product p) {
-        return Mono.just(p)
-                .map(prod -> new Product(null,
-                        Optional.ofNullable(prod.nombre()).orElseThrow(() -> new IllegalArgumentException("Nombre requerido")),
-                        prod.descripcion(),
-                        Optional.ofNullable(prod.precio()).filter(v -> v > 0).orElseThrow(() -> new IllegalArgumentException("Precio debe ser > 0")),
-                        Optional.ofNullable(prod.stock()).orElse(0),
-                        true))
-                .flatMap(repository::save)
-                .onErrorResume(DataIntegrityViolationException.class,
-                        ex -> Mono.error(new IllegalArgumentException("No se pudo guardar el producto", ex)));
+        return repository.save(p)
+                .onErrorResume(DataAccessException.class, ex -> {
+                    System.out.println("Fallo por conexión, reintento una vez");
+                    return repository.save(p);
+                });
     }
 
     public Mono<Product> actualizar(Long id, Product p) {
         return repository.findById(id)
-                .switchIfEmpty(Mono.error(new RuntimeException("Producto no encontrado: " + id)))
+                .switchIfEmpty(Mono.error(new ProductNotFoundException(id)))
                 .map(existente -> new Product(id, p.nombre(), p.descripcion(), p.precio(), p.stock(), existente.activo()))
-                .flatMap(repository::save);
+                .flatMap(repository::save)
+                .onErrorMap(ex -> new RuntimeException("No se pudo actualizar el producto", ex));
     }
 
     public Mono<Void> eliminar(Long id) {
         return repository.findById(id)
-                .switchIfEmpty(Mono.error(new RuntimeException("Producto no encontrado: " + id)))
+                .switchIfEmpty(Mono.error(new ProductNotFoundException(id)))
                 .flatMap(prod -> repository.deleteById(id));
     }
 }

@@ -8,7 +8,6 @@ se encarga de convertir entre los DTOs y el modelo. El controlador depende del c
 `ProductService`, implementado por `ProductServiceImpl`.
 
 ## Ejecutar con Docker
-./mvnw clean package -DskipTests
 docker compose up --build
 
 ## Ejecutar tests y cobertura
